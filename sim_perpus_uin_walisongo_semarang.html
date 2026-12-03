@@ -1,0 +1,2074 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIM-PERPUS — Perpustakaan UIN Walisongo Semarang</title>
+  <!-- Google Fonts: Plus Jakarta Sans & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'sans-serif'],
+          },
+          colors: {
+            emerald: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              200: '#a7f3d0',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              800: '#065f46',
+              900: '#064e3b',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Reusable Modal Container -->
+  <div id="modal-root" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4 overflow-y-auto">
+    <div id="modal-card" class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg my-8 overflow-hidden transform transition-all">
+      <!-- Dynamic Modal Content -->
+    </div>
+  </div>
+
+  <!-- Main App Root -->
+  <div id="app" class="min-h-screen"></div>
+
+  <script>
+    // =========================================================================
+    // 1. DATABASE LAYER (7 TABEL RELASIONAL + LOCALSTORAGE PERSISTENCE)
+    // =========================================================================
+    const DB_KEY = 'simperpus_uin_walisongo_db_v1';
+    const SESSION_KEY = 'simperpus_uin_walisongo_session_v1';
+
+    function getSeedData() {
+      return {
+        PENGGUNA: [
+          { id_pengguna: 1, username: 'admin01', password: 'admin123', jenis_pengguna: 'Admin' },
+          { id_pengguna: 2, username: 'anggota01', password: 'anggota123', jenis_pengguna: 'Anggota' },
+          { id_pengguna: 3, username: 'anggota02', password: 'anggota123', jenis_pengguna: 'Anggota' },
+          { id_pengguna: 4, username: 'anggota03', password: 'anggota123', jenis_pengguna: 'Anggota' },
+          { id_pengguna: 5, username: 'anggota04', password: 'anggota123', jenis_pengguna: 'Anggota' },
+        ],
+        ANGGOTA: [
+          { id_anggota: 1, nim: '2301001', nama: 'Andi Saputra', alamat: 'Semarang', no_telepon: '081234567801', jenis_kelamin: 'Laki-laki', email: 'andi@gmail.com', program_studi: 'Informatika', id_pengguna: 2 },
+          { id_anggota: 2, nim: '2301002', nama: 'Budi Santoso', alamat: 'Kendal', no_telepon: '081234567802', jenis_kelamin: 'Laki-laki', email: 'budi@gmail.com', program_studi: 'Sistem Informasi', id_pengguna: 3 },
+          { id_anggota: 3, nim: '2301003', nama: 'Citra Amelia', alamat: 'Demak', no_telepon: '081234567803', jenis_kelamin: 'Perempuan', email: 'citra@gmail.com', program_studi: 'Informatika', id_pengguna: 4 },
+          { id_anggota: 4, nim: '2301004', nama: 'Dinda Putri', alamat: 'Ungaran', no_telepon: '081234567804', jenis_kelamin: 'Perempuan', email: 'dinda@gmail.com', program_studi: 'Manajemen Informatika', id_pengguna: 5 },
+        ],
+        KATEGORI: [
+          { id_kategori: 1, nama_kategori: 'Novel' },
+          { id_kategori: 2, nama_kategori: 'Pendidikan' },
+          { id_kategori: 3, nama_kategori: 'Teknologi' },
+          { id_kategori: 4, nama_kategori: 'Sejarah' },
+          { id_kategori: 5, nama_kategori: 'Komputer' },
+        ],
+        BUKU: [
+          { id_buku: 1, judul_buku: 'Eighty Six', pengarang: 'Shirabii', stok: 15, tahun_terbit: 2005, penerbit: 'Mechanical Design', lokasi_rak: 'A1', id_kategori: 1 },
+          { id_buku: 2, judul_buku: 'Bumi', pengarang: 'Tere Liye', stok: 11, tahun_terbit: 2014, penerbit: 'Diva Press', lokasi_rak: 'A2', id_kategori: 1 },
+          { id_buku: 3, judul_buku: 'Dasar Pemrograman', pengarang: 'Abdul Kadir', stok: 4, tahun_terbit: 2020, penerbit: 'Andi Publisher', lokasi_rak: 'B3', id_kategori: 3 },
+          { id_buku: 4, judul_buku: 'Sejarah Indonesia', pengarang: 'Sartono Kartodirdjo', stok: 11, tahun_terbit: 2018, penerbit: 'Ombak', lokasi_rak: 'C1', id_kategori: 4 },
+          { id_buku: 5, judul_buku: 'Pengantar Ilmu Komputer', pengarang: 'Jogiyanto', stok: 4, tahun_terbit: 2021, penerbit: 'Andi Publisher', lokasi_rak: 'B2', id_kategori: 5 },
+        ],
+        PEMINJAMAN: [
+          { id_peminjaman: 1, status_peminjaman: 'Dikembalikan', tanggal_pengajuan: '2026-11-01', tanggal_peminjaman: '2026-11-02', tanggal_persetujuan: '2026-11-01', tanggal_jatuh_tempo: '2026-11-09', id_anggota: 1 },
+          { id_peminjaman: 2, status_peminjaman: 'Dikembalikan', tanggal_pengajuan: '2026-11-02', tanggal_peminjaman: '2026-11-03', tanggal_persetujuan: '2026-11-02', tanggal_jatuh_tempo: '2026-11-10', id_anggota: 2 },
+          { id_peminjaman: 3, status_peminjaman: 'Dikembalikan', tanggal_pengajuan: '2026-11-03', tanggal_peminjaman: '2026-11-04', tanggal_persetujuan: '2026-11-03', tanggal_jatuh_tempo: '2026-11-11', id_anggota: 3 },
+          { id_peminjaman: 4, status_peminjaman: 'Dikembalikan', tanggal_pengajuan: '2026-11-04', tanggal_peminjaman: '2026-11-05', tanggal_persetujuan: '2026-11-04', tanggal_jatuh_tempo: '2026-11-12', id_anggota: 4 },
+          { id_peminjaman: 5, status_peminjaman: 'Disetujui', tanggal_pengajuan: '2026-11-28', tanggal_peminjaman: '2026-11-28', tanggal_persetujuan: '2026-11-28', tanggal_jatuh_tempo: '2026-12-05', id_anggota: 1 },
+          { id_peminjaman: 6, status_peminjaman: 'Menunggu', tanggal_pengajuan: '2026-12-02', tanggal_peminjaman: '', tanggal_persetujuan: '', tanggal_jatuh_tempo: '', id_anggota: 2 },
+        ],
+        DETAIL_PEMINJAMAN: [
+          { id_detail: 1, id_peminjaman: 1, id_buku: 1, jumlah_buku: 1, kondisi_saat_dipinjam: 'Baik' },
+          { id_detail: 2, id_peminjaman: 2, id_buku: 2, jumlah_buku: 1, kondisi_saat_dipinjam: 'Baik' },
+          { id_detail: 3, id_peminjaman: 3, id_buku: 3, jumlah_buku: 1, kondisi_saat_dipinjam: 'Baik' },
+          { id_detail: 4, id_peminjaman: 4, id_buku: 4, jumlah_buku: 1, kondisi_saat_dipinjam: 'Baik' },
+          { id_detail: 5, id_peminjaman: 5, id_buku: 3, jumlah_buku: 1, kondisi_saat_dipinjam: 'Baik' },
+          { id_detail: 6, id_peminjaman: 6, id_buku: 5, jumlah_buku: 1, kondisi_saat_dipinjam: 'Baik' },
+        ],
+        PENGEMBALIAN: [
+          { id_pengembalian: 1, tanggal_pengembalian: '2026-11-08', kondisi_saat_dikembalikan: 'Baik', jumlah_denda: 0, status_denda: 'Lunas', id_detail: 1 },
+          { id_pengembalian: 2, tanggal_pengembalian: '2026-11-12', kondisi_saat_dikembalikan: 'Baik', jumlah_denda: 5000, status_denda: 'Belum Lunas', id_detail: 2 },
+          { id_pengembalian: 3, tanggal_pengembalian: '2026-11-11', kondisi_saat_dikembalikan: 'Baik', jumlah_denda: 0, status_denda: 'Lunas', id_detail: 3 },
+          { id_pengembalian: 4, tanggal_pengembalian: '2026-11-16', kondisi_saat_dikembalikan: 'Rusak Ringan', jumlah_denda: 10000, status_denda: 'Belum Lunas', id_detail: 4 },
+        ],
+      };
+    }
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (!raw) {
+          const seed = getSeedData();
+          localStorage.setItem(DB_KEY, JSON.stringify(seed));
+          return seed;
+        }
+        return JSON.parse(raw);
+      } catch (e) {
+        const seed = getSeedData();
+        localStorage.setItem(DB_KEY, JSON.stringify(seed));
+        return seed;
+      }
+    }
+
+    function saveDB() {
+      try {
+        localStorage.setItem(DB_KEY, JSON.stringify(db));
+      } catch (e) {
+        showToast('Gagal menyimpan data ke penyimpanan lokal.', 'error');
+      }
+    }
+
+    function nextId(table, key) {
+      if (!table.length) return 1;
+      return Math.max(...table.map((r) => Number(r[key]) || 0)) + 1;
+    }
+
+    let db = loadDB();
+
+    // =========================================================================
+    // 2. APPLICATION STATE & HELPERS
+    // =========================================================================
+    const state = {
+      user: JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'),
+      authTab: 'login', // 'login' | 'register'
+      activePage: 'dashboard', // 'dashboard' | 'opac' | 'manajemen' | 'transaksi' | 'riwayat' | 'database'
+      manajemenTab: 'buku', // 'buku' | 'kategori' | 'anggota'
+      transaksiTab: 'peminjaman', // 'peminjaman' | 'pengembalian'
+      dbTab: 'PENGGUNA',
+      mobileMenuOpen: false,
+      opacSearch: '',
+      opacKategori: 'all',
+      opacFilter: 'all', // 'all' | 'tersedia' | 'menipis'
+    };
+
+    function getTodayISO() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function addDaysISO(dateStr, days) {
+      const d = new Date(dateStr + 'T00:00:00');
+      d.setDate(d.getDate() + days);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function formatDateID(dateStr) {
+      if (!dateStr) return '-';
+      const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      return `${parseInt(parts[2], 10)} ${months[parseInt(parts[1], 10) - 1]} ${parts[0]}`;
+    }
+
+    function formatRupiah(amount) {
+      return 'Rp ' + Number(amount || 0).toLocaleString('id-ID');
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function getLoggedAnggota() {
+      if (!state.user || state.user.jenis_pengguna !== 'Anggota') return null;
+      return db.ANGGOTA.find((a) => a.id_pengguna === state.user.id_pengguna) || null;
+    }
+
+    // Toast notification system
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const id = 'toast-' + Date.now();
+      const styles = {
+        success: 'bg-emerald-700 text-white border-emerald-800',
+        error: 'bg-rose-600 text-white border-rose-700',
+        info: 'bg-slate-800 text-white border-slate-900',
+        warning: 'bg-amber-600 text-white border-amber-700',
+      };
+      const icons = {
+        success: 'check-circle-2',
+        error: 'alert-circle',
+        info: 'info',
+        warning: 'alert-triangle',
+      };
+      const el = document.createElement('div');
+      el.id = id;
+      el.className = `pointer-events-auto flex items-center gap-3 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transition-all duration-300 translate-y-0 opacity-100 ${styles[type] || styles.info}`;
+      el.innerHTML = `<i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 shrink-0"></i><span class="flex-1">${escapeHTML(message)}</span>`;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.classList.add('opacity-0', '-translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 3200);
+    }
+
+    // Modal controls
+    function openModal(htmlContent) {
+      const root = document.getElementById('modal-root');
+      const card = document.getElementById('modal-card');
+      card.innerHTML = htmlContent;
+      root.classList.remove('hidden');
+      root.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const root = document.getElementById('modal-root');
+      root.classList.add('hidden');
+      root.classList.remove('flex');
+    }
+
+    document.getElementById('modal-root').addEventListener('click', (e) => {
+      if (e.target.id === 'modal-root') closeModal();
+    });
+
+    function openConfirmModal({ title, message, confirmLabel = 'Ya, Lanjutkan', danger = true, onConfirm }) {
+      openModal(`
+        <div class="p-6">
+          <div class="flex items-start gap-4">
+            <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${danger ? 'bg-rose-100 text-rose-600' : 'bg-emerald-100 text-emerald-600'}">
+              <i data-lucide="${danger ? 'alert-triangle' : 'help-circle'}" class="w-6 h-6"></i>
+            </div>
+            <div>
+              <h3 class="text-lg font-bold text-slate-900">${escapeHTML(title)}</h3>
+              <p class="text-sm text-slate-600 mt-1">${escapeHTML(message)}</p>
+            </div>
+          </div>
+          <div class="mt-6 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 hover:bg-slate-50 transition">Batal</button>
+            <button type="button" id="confirm-action-btn" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white transition ${danger ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'}">${escapeHTML(confirmLabel)}</button>
+          </div>
+        </div>
+      `);
+      document.getElementById('confirm-action-btn').onclick = () => {
+        closeModal();
+        onConfirm();
+      };
+    }
+
+    // =========================================================================
+    // 3. AUTHENTICATION LOGIC
+    // =========================================================================
+    function loginUser(username, password) {
+      const found = db.PENGGUNA.find(
+        (u) => u.username.toLowerCase() === username.trim().toLowerCase() && u.password === password
+      );
+      if (!found) {
+        showToast('Username atau password salah!', 'error');
+        return;
+      }
+      state.user = found;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(found));
+      state.activePage = 'dashboard';
+      showToast(`Selamat datang, ${found.username} (${found.jenis_pengguna})!`);
+      render();
+    }
+
+    function handleLoginSubmit(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      loginUser(fd.get('username'), fd.get('password'));
+    }
+
+    function handleRegisterSubmit(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const username = fd.get('username').trim();
+      const password = fd.get('password');
+      const nim = fd.get('nim').trim();
+      const nama = fd.get('nama').trim();
+      const program_studi = fd.get('program_studi').trim();
+      const alamat = fd.get('alamat').trim();
+      const no_telepon = fd.get('no_telepon').trim();
+      const jenis_kelamin = fd.get('jenis_kelamin');
+      const email = fd.get('email').trim();
+
+      if (db.PENGGUNA.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+        showToast('Username sudah digunakan, pilih username lain.', 'error');
+        return;
+      }
+      if (db.ANGGOTA.some((a) => a.nim === nim)) {
+        showToast('NIM sudah terdaftar sebagai anggota.', 'error');
+        return;
+      }
+
+      const id_pengguna = nextId(db.PENGGUNA, 'id_pengguna');
+      const id_anggota = nextId(db.ANGGOTA, 'id_anggota');
+
+      const newPengguna = { id_pengguna, username, password, jenis_pengguna: 'Anggota' };
+      const newAnggota = {
+        id_anggota,
+        nim,
+        nama,
+        alamat,
+        no_telepon,
+        jenis_kelamin,
+        email,
+        program_studi,
+        id_pengguna,
+      };
+
+      db.PENGGUNA.push(newPengguna);
+      db.ANGGOTA.push(newAnggota);
+      saveDB();
+
+      state.user = newPengguna;
+      localStorage.setItem(SESSION_KEY, JSON.stringify(newPengguna));
+      state.activePage = 'dashboard';
+      showToast('Pendaftaran berhasil! Akun anggota Anda langsung aktif.');
+      render();
+    }
+
+    function logoutUser() {
+      state.user = null;
+      localStorage.removeItem(SESSION_KEY);
+      state.mobileMenuOpen = false;
+      showToast('Anda telah keluar dari sistem.', 'info');
+      render();
+    }
+
+    // =========================================================================
+    // 4. CRUD & TRANSACTION OPERATIONS
+    // =========================================================================
+
+    // --- BUKU ---
+    function openBookModal(id_buku = null) {
+      const book = id_buku ? db.BUKU.find((b) => b.id_buku === id_buku) : null;
+      const isEdit = !!book;
+      const katOptions = db.KATEGORI.map(
+        (k) => `<option value="${k.id_kategori}" ${book && book.id_kategori === k.id_kategori ? 'selected' : ''}>${escapeHTML(k.nama_kategori)}</option>`
+      ).join('');
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+          <h3 class="text-lg font-bold text-slate-900">${isEdit ? 'Edit Data Buku' : 'Tambah Koleksi Buku Baru'}</h3>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-200/60"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="saveBookForm(event, ${isEdit ? book.id_buku : 'null'})" class="p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Judul Buku</label>
+            <input name="judul_buku" required value="${escapeHTML(book?.judul_buku || '')}" placeholder="Contoh: Algoritma & Struktur Data" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Pengarang</label>
+              <input name="pengarang" required value="${escapeHTML(book?.pengarang || '')}" placeholder="Nama pengarang" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Penerbit</label>
+              <input name="penerbit" required value="${escapeHTML(book?.penerbit || '')}" placeholder="Nama penerbit" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 outline-none text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Tahun</label>
+              <input type="number" name="tahun_terbit" required min="1900" max="2030" value="${book?.tahun_terbit || 2024}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Stok</label>
+              <input type="number" name="stok" required min="0" value="${book?.stok ?? 5}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Lokasi Rak</label>
+              <input name="lokasi_rak" required value="${escapeHTML(book?.lokasi_rak || '')}" placeholder="A1 / B2" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1">Kategori</label>
+              <select name="id_kategori" required class="w-full px-3 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm bg-white">${katOptions}</select>
+            </div>
+          </div>
+          <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm">${isEdit ? 'Simpan Perubahan' : 'Tambah Buku'}</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveBookForm(e, id_buku) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const payload = {
+        judul_buku: fd.get('judul_buku').trim(),
+        pengarang: fd.get('pengarang').trim(),
+        penerbit: fd.get('penerbit').trim(),
+        tahun_terbit: Number(fd.get('tahun_terbit')),
+        stok: Number(fd.get('stok')),
+        lokasi_rak: fd.get('lokasi_rak').trim().toUpperCase(),
+        id_kategori: Number(fd.get('id_kategori')),
+      };
+
+      if (id_buku) {
+        const idx = db.BUKU.findIndex((b) => b.id_buku === id_buku);
+        if (idx !== -1) db.BUKU[idx] = { ...db.BUKU[idx], ...payload };
+        showToast('Data buku berhasil diperbarui.');
+      } else {
+        db.BUKU.push({ id_buku: nextId(db.BUKU, 'id_buku'), ...payload });
+        showToast('Koleksi buku baru berhasil ditambahkan.');
+      }
+      saveDB();
+      closeModal();
+      render();
+    }
+
+    function deleteBook(id_buku) {
+      const used = db.DETAIL_PEMINJAMAN.some((d) => d.id_buku === id_buku);
+      if (used) {
+        showToast('Buku tidak dapat dihapus karena tercatat dalam riwayat peminjaman.', 'warning');
+        return;
+      }
+      const book = db.BUKU.find((b) => b.id_buku === id_buku);
+      openConfirmModal({
+        title: 'Hapus Koleksi Buku?',
+        message: `Buku "${book?.judul_buku}" akan dihapus permanen dari tabel BUKU.`,
+        confirmLabel: 'Hapus Buku',
+        onConfirm: () => {
+          db.BUKU = db.BUKU.filter((b) => b.id_buku !== id_buku);
+          saveDB();
+          showToast('Buku berhasil dihapus.');
+          render();
+        },
+      });
+    }
+
+    // --- KATEGORI ---
+    function addCategoryForm(e) {
+      e.preventDefault();
+      const input = e.target.querySelector('input[name="nama_kategori"]');
+      const nama = input.value.trim();
+      if (!nama) return;
+      if (db.KATEGORI.some((k) => k.nama_kategori.toLowerCase() === nama.toLowerCase())) {
+        showToast('Kategori tersebut sudah ada.', 'warning');
+        return;
+      }
+      db.KATEGORI.push({ id_kategori: nextId(db.KATEGORI, 'id_kategori'), nama_kategori: nama });
+      saveDB();
+      input.value = '';
+      showToast(`Kategori "${nama}" berhasil ditambahkan.`);
+      render();
+    }
+
+    function deleteCategory(id_kategori) {
+      const count = db.BUKU.filter((b) => b.id_kategori === id_kategori).length;
+      if (count > 0) {
+        showToast(`Kategori masih digunakan oleh ${count} buku dan tidak dapat dihapus.`, 'warning');
+        return;
+      }
+      const kat = db.KATEGORI.find((k) => k.id_kategori === id_kategori);
+      openConfirmModal({
+        title: 'Hapus Kategori?',
+        message: `Kategori "${kat?.nama_kategori}" akan dihapus dari tabel KATEGORI.`,
+        confirmLabel: 'Hapus',
+        onConfirm: () => {
+          db.KATEGORI = db.KATEGORI.filter((k) => k.id_kategori !== id_kategori);
+          saveDB();
+          showToast('Kategori berhasil dihapus.');
+          render();
+        },
+      });
+    }
+
+    // --- ANGGOTA & PENGGUNA ---
+    function openAddMemberModal() {
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+          <h3 class="text-lg font-bold text-slate-900">Tambah Anggota & Akun Pengguna</h3>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="saveMemberForm(event)" class="p-6 space-y-3.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Username Akun</label>
+              <input name="username" required placeholder="anggota05" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
+              <input name="password" type="password" required value="anggota123" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">NIM</label>
+              <input name="nim" required placeholder="2301005" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nama Lengkap</label>
+              <input name="nama" required placeholder="Nama mahasiswa" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Program Studi</label>
+              <input name="program_studi" required placeholder="Teknologi Informasi" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jenis Kelamin</label>
+              <select name="jenis_kelamin" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 bg-white outline-none text-sm">
+                <option value="Laki-laki">Laki-laki</option>
+                <option value="Perempuan">Perempuan</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Email</label>
+              <input name="email" type="email" required placeholder="nama@walisongo.ac.id" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">No. Telepon</label>
+              <input name="no_telepon" required placeholder="081234567890" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Alamat</label>
+            <input name="alamat" required placeholder="Semarang" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+          </div>
+          <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-600">Batal</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Simpan Anggota</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function saveMemberForm(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const username = fd.get('username').trim();
+      const nim = fd.get('nim').trim();
+
+      if (db.PENGGUNA.some((u) => u.username.toLowerCase() === username.toLowerCase())) {
+        showToast('Username sudah digunakan.', 'error');
+        return;
+      }
+      if (db.ANGGOTA.some((a) => a.nim === nim)) {
+        showToast('NIM sudah terdaftar.', 'error');
+        return;
+      }
+
+      const id_pengguna = nextId(db.PENGGUNA, 'id_pengguna');
+      const id_anggota = nextId(db.ANGGOTA, 'id_anggota');
+
+      db.PENGGUNA.push({
+        id_pengguna,
+        username,
+        password: fd.get('password'),
+        jenis_pengguna: 'Anggota',
+      });
+      db.ANGGOTA.push({
+        id_anggota,
+        nim,
+        nama: fd.get('nama').trim(),
+        alamat: fd.get('alamat').trim(),
+        no_telepon: fd.get('no_telepon').trim(),
+        jenis_kelamin: fd.get('jenis_kelamin'),
+        email: fd.get('email').trim(),
+        program_studi: fd.get('program_studi').trim(),
+        id_pengguna,
+      });
+      saveDB();
+      closeModal();
+      showToast('Anggota & akun pengguna berhasil ditambahkan.');
+      render();
+    }
+
+    function deleteMemberCascade(id_anggota) {
+      const anggota = db.ANGGOTA.find((a) => a.id_anggota === id_anggota);
+      if (!anggota) return;
+      openConfirmModal({
+        title: 'Hapus Anggota (Cascading Delete)?',
+        message: `Menghapus "${anggota.nama}" akan menghapus data terkait secara berurutan sesuai Foreign Key: PENGEMBALIAN → DETAIL_PEMINJAMAN → PEMINJAMAN → ANGGOTA → PENGGUNA.`,
+        confirmLabel: 'Hapus Permanen',
+        onConfirm: () => {
+          // 1. Cari semua peminjaman anggota ini
+          const loanIds = db.PEMINJAMAN.filter((p) => p.id_anggota === id_anggota).map((p) => p.id_peminjaman);
+          // 2. Cari semua detail_peminjaman terkait
+          const detailIds = db.DETAIL_PEMINJAMAN.filter((d) => loanIds.includes(d.id_peminjaman)).map((d) => d.id_detail);
+          // 3. Hapus berurutan dari child ke parent
+          db.PENGEMBALIAN = db.PENGEMBALIAN.filter((r) => !detailIds.includes(r.id_detail));
+          db.DETAIL_PEMINJAMAN = db.DETAIL_PEMINJAMAN.filter((d) => !loanIds.includes(d.id_peminjaman));
+          db.PEMINJAMAN = db.PEMINJAMAN.filter((p) => p.id_anggota !== id_anggota);
+          db.ANGGOTA = db.ANGGOTA.filter((a) => a.id_anggota !== id_anggota);
+          db.PENGGUNA = db.PENGGUNA.filter((u) => u.id_pengguna !== anggota.id_pengguna);
+          saveDB();
+          showToast(`Data anggota "${anggota.nama}" & riwayat terkait berhasil dihapus.`);
+          render();
+        },
+      });
+    }
+
+    // --- PEMINJAMAN (ANGGOTA REQUEST & ADMIN WALK-IN) ---
+    function openLoanRequestModal(id_buku) {
+      const book = db.BUKU.find((b) => b.id_buku === id_buku);
+      if (!book || book.stok < 1) {
+        showToast('Stok buku sedang kosong.', 'warning');
+        return;
+      }
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
+          <h3 class="text-lg font-bold text-emerald-950">Ajukan Peminjaman Buku</h3>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="submitLoanRequest(event, ${book.id_buku})" class="p-6 space-y-4">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <p class="text-xs text-slate-500 font-medium">Buku yang dipilih</p>
+            <p class="text-base font-bold text-slate-900 mt-0.5">${escapeHTML(book.judul_buku)}</p>
+            <p class="text-xs text-slate-600">${escapeHTML(book.pengarang)} • Rak ${escapeHTML(book.lokasi_rak)} • Stok tersedia: <strong>${book.stok}</strong></p>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jumlah Buku</label>
+              <input type="number" name="jumlah_buku" min="1" max="${Math.min(book.stok, 3)}" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tanggal Pengajuan</label>
+              <input type="text" disabled value="${formatDateID(getTodayISO())}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-600 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Catatan Kondisi Awal</label>
+            <select name="kondisi_saat_dipinjam" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white outline-none text-sm">
+              <option value="Baik">Baik</option>
+              <option value="Sampul Sedikit Lipat">Sampul Sedikit Lipat</option>
+            </select>
+          </div>
+          <p class="text-xs text-slate-500 flex items-center gap-1.5">
+            <i data-lucide="info" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+            Status pengajuan akan menjadi <strong>Menunggu</strong> hingga disetujui petugas perpustakaan.
+          </p>
+          <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600">Batal</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Kirim Pengajuan</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitLoanRequest(e, id_buku) {
+      e.preventDefault();
+      const anggota = getLoggedAnggota();
+      if (!anggota) {
+        showToast('Profil anggota tidak ditemukan.', 'error');
+        return;
+      }
+      const fd = new FormData(e.target);
+      const jumlah_buku = Number(fd.get('jumlah_buku'));
+      const kondisi_saat_dipinjam = fd.get('kondisi_saat_dipinjam');
+
+      const id_peminjaman = nextId(db.PEMINJAMAN, 'id_peminjaman');
+      const id_detail = nextId(db.DETAIL_PEMINJAMAN, 'id_detail');
+
+      db.PEMINJAMAN.push({
+        id_peminjaman,
+        status_peminjaman: 'Menunggu',
+        tanggal_pengajuan: getTodayISO(),
+        tanggal_peminjaman: '',
+        tanggal_persetujuan: '',
+        tanggal_jatuh_tempo: '',
+        id_anggota: anggota.id_anggota,
+      });
+      db.DETAIL_PEMINJAMAN.push({
+        id_detail,
+        id_peminjaman,
+        id_buku,
+        jumlah_buku,
+        kondisi_saat_dipinjam,
+      });
+      saveDB();
+      closeModal();
+      showToast('Pengajuan peminjaman berhasil dikirim! Menunggu persetujuan Admin.');
+      render();
+    }
+
+    function openWalkInLoanModal() {
+      const anggotaOpts = db.ANGGOTA.map(
+        (a) => `<option value="${a.id_anggota}">${escapeHTML(a.nim)} — ${escapeHTML(a.nama)}</option>`
+      ).join('');
+      const bukuOpts = db.BUKU.filter((b) => b.stok > 0)
+        .map((b) => `<option value="${b.id_buku}">${escapeHTML(b.judul_buku)} (Stok: ${b.stok}, Rak ${b.lokasi_rak})</option>`)
+        .join('');
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
+          <h3 class="text-lg font-bold text-slate-900">Catat Peminjaman Langsung (Walk-In)</h3>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="submitWalkInLoan(event)" class="p-6 space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Pilih Anggota</label>
+            <select name="id_anggota" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none">${anggotaOpts}</select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Pilih Koleksi Buku</label>
+            <select name="id_buku" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none">${bukuOpts}</select>
+          </div>
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Jumlah Buku</label>
+              <input type="number" name="jumlah_buku" min="1" max="3" value="1" required class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kondisi Saat Dipinjam</label>
+              <select name="kondisi_saat_dipinjam" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none">
+                <option value="Baik">Baik</option>
+                <option value="Sampul Sedikit Lipat">Sampul Sedikit Lipat</option>
+              </select>
+            </div>
+          </div>
+          <p class="text-xs text-slate-500">Transaksi akan langsung berstatus <strong>Disetujui</strong> dengan jatuh tempo otomatis <strong>+7 hari</strong> dan stok buku langsung berkurang.</p>
+          <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600">Batal</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Simpan Transaksi</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function submitWalkInLoan(e) {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      const id_anggota = Number(fd.get('id_anggota'));
+      const id_buku = Number(fd.get('id_buku'));
+      const jumlah_buku = Number(fd.get('jumlah_buku'));
+      const kondisi_saat_dipinjam = fd.get('kondisi_saat_dipinjam');
+
+      const book = db.BUKU.find((b) => b.id_buku === id_buku);
+      if (!book || book.stok < jumlah_buku) {
+        showToast('Stok buku tidak mencukupi.', 'error');
+        return;
+      }
+
+      const today = getTodayISO();
+      const due = addDaysISO(today, 7);
+      const id_peminjaman = nextId(db.PEMINJAMAN, 'id_peminjaman');
+      const id_detail = nextId(db.DETAIL_PEMINJAMAN, 'id_detail');
+
+      db.PEMINJAMAN.push({
+        id_peminjaman,
+        status_peminjaman: 'Disetujui',
+        tanggal_pengajuan: today,
+        tanggal_peminjaman: today,
+        tanggal_persetujuan: today,
+        tanggal_jatuh_tempo: due,
+        id_anggota,
+      });
+      db.DETAIL_PEMINJAMAN.push({
+        id_detail,
+        id_peminjaman,
+        id_buku,
+        jumlah_buku,
+        kondisi_saat_dipinjam,
+      });
+      book.stok -= jumlah_buku;
+      saveDB();
+      closeModal();
+      showToast('Peminjaman langsung berhasil dicatat & disetujui.');
+      render();
+    }
+
+    function approveLoan(id_peminjaman) {
+      const loan = db.PEMINJAMAN.find((p) => p.id_peminjaman === id_peminjaman);
+      const detail = db.DETAIL_PEMINJAMAN.find((d) => d.id_peminjaman === id_peminjaman);
+      if (!loan || !detail) return;
+      const book = db.BUKU.find((b) => b.id_buku === detail.id_buku);
+      if (!book || book.stok < detail.jumlah_buku) {
+        showToast('Stok buku tidak mencukupi untuk disetujui.', 'error');
+        return;
+      }
+
+      const today = getTodayISO();
+      loan.status_peminjaman = 'Disetujui';
+      loan.tanggal_persetujuan = today;
+      loan.tanggal_peminjaman = today;
+      loan.tanggal_jatuh_tempo = addDaysISO(today, 7);
+      book.stok -= detail.jumlah_buku;
+
+      saveDB();
+      showToast(`Peminjaman #${id_peminjaman} disetujui! Jatuh tempo: ${formatDateID(loan.tanggal_jatuh_tempo)}.`);
+      render();
+    }
+
+    function rejectLoan(id_peminjaman) {
+      const loan = db.PEMINJAMAN.find((p) => p.id_peminjaman === id_peminjaman);
+      if (!loan) return;
+      loan.status_peminjaman = 'Ditolak';
+      saveDB();
+      showToast(`Peminjaman #${id_peminjaman} ditolak.`, 'warning');
+      render();
+    }
+
+    // --- PENGEMBALIAN & KALKULASI DENDA OTOMATIS ---
+    function calculateFine(dueDateStr, returnDateStr, condition) {
+      let lateDays = 0;
+      if (dueDateStr && returnDateStr) {
+        const due = new Date(dueDateStr + 'T00:00:00');
+        const ret = new Date(returnDateStr + 'T00:00:00');
+        const diff = Math.floor((ret - due) / (1000 * 60 * 60 * 24));
+        lateDays = Math.max(0, diff);
+      }
+      const lateFine = lateDays * 2500;
+      const condFine = condition === 'Rusak Ringan' ? 10000 : condition === 'Rusak Berat' ? 50000 : 0;
+      return { lateDays, lateFine, condFine, total: lateFine + condFine };
+    }
+
+    function openReturnModal(id_peminjaman) {
+      const loan = db.PEMINJAMAN.find((p) => p.id_peminjaman === id_peminjaman);
+      const detail = db.DETAIL_PEMINJAMAN.find((d) => d.id_peminjaman === id_peminjaman);
+      if (!loan || !detail) return;
+      const anggota = db.ANGGOTA.find((a) => a.id_anggota === loan.id_anggota);
+      const book = db.BUKU.find((b) => b.id_buku === detail.id_buku);
+      const today = getTodayISO();
+      const initialCalc = calculateFine(loan.tanggal_jatuh_tempo, today, 'Baik');
+
+      openModal(`
+        <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50/70">
+          <h3 class="text-lg font-bold text-emerald-950">Proses Pengembalian & Hitung Denda</h3>
+          <button onclick="closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </div>
+        <form onsubmit="submitReturnForm(event, ${loan.id_peminjaman}, ${detail.id_detail})" class="p-6 space-y-4">
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm space-y-1">
+            <div class="flex justify-between"><span class="text-slate-500">Anggota:</span><span class="font-semibold text-slate-900">${escapeHTML(anggota?.nama)} (${escapeHTML(anggota?.nim)})</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Buku:</span><span class="font-semibold text-slate-900">${escapeHTML(book?.judul_buku)} (${detail.jumlah_buku} eks)</span></div>
+            <div class="flex justify-between"><span class="text-slate-500">Tanggal Jatuh Tempo:</span><span class="font-semibold text-amber-700">${formatDateID(loan.tanggal_jatuh_tempo)}</span></div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Tanggal Pengembalian</label>
+              <input type="date" id="ret-date" name="tanggal_pengembalian" value="${today}" required onchange="updateFinePreview('${loan.tanggal_jatuh_tempo}')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Kondisi Buku Dikembalikan</label>
+              <select id="ret-cond" name="kondisi_saat_dikembalikan" onchange="updateFinePreview('${loan.tanggal_jatuh_tempo}')" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white focus:border-emerald-500 outline-none text-sm">
+                <option value="Baik">Baik (+Rp 0)</option>
+                <option value="Rusak Ringan">Rusak Ringan (+Rp 10.000)</option>
+                <option value="Rusak Berat">Rusak Berat (+Rp 50.000)</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="fine-preview-box" class="p-4 rounded-xl border ${initialCalc.total > 0 ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}">
+            <div class="flex items-center justify-between text-xs text-slate-600">
+              <span>Keterlambatan (<span id="fine-late-days">${initialCalc.lateDays}</span> hari × Rp 2.500)</span>
+              <span id="fine-late-val" class="font-medium">${formatRupiah(initialCalc.lateFine)}</span>
+            </div>
+            <div class="flex items-center justify-between text-xs text-slate-600 mt-1">
+              <span>Denda Kondisi Buku</span>
+              <span id="fine-cond-val" class="font-medium">${formatRupiah(initialCalc.condFine)}</span>
+            </div>
+            <div class="flex items-center justify-between text-base font-bold text-slate-900 mt-2.5 pt-2.5 border-t border-slate-200/70">
+              <span>Total Denda</span>
+              <span id="fine-total-val" class="${initialCalc.total > 0 ? 'text-amber-700' : 'text-emerald-700'}">${formatRupiah(initialCalc.total)}</span>
+            </div>
+          </div>
+
+          <div class="pt-2 flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-600">Batal</button>
+            <button type="submit" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Konfirmasi Pengembalian</button>
+          </div>
+        </form>
+      `);
+    }
+
+    function updateFinePreview(dueDateStr) {
+      const retDate = document.getElementById('ret-date').value;
+      const cond = document.getElementById('ret-cond').value;
+      const calc = calculateFine(dueDateStr, retDate, cond);
+      document.getElementById('fine-late-days').textContent = calc.lateDays;
+      document.getElementById('fine-late-val').textContent = formatRupiah(calc.lateFine);
+      document.getElementById('fine-cond-val').textContent = formatRupiah(calc.condFine);
+      const totalEl = document.getElementById('fine-total-val');
+      totalEl.textContent = formatRupiah(calc.total);
+      totalEl.className = calc.total > 0 ? 'text-amber-700' : 'text-emerald-700';
+      const box = document.getElementById('fine-preview-box');
+      box.className = `p-4 rounded-xl border ${calc.total > 0 ? 'bg-amber-50 border-amber-200' : 'bg-emerald-50 border-emerald-200'}`;
+    }
+
+    function submitReturnForm(e, id_peminjaman, id_detail) {
+      e.preventDefault();
+      const loan = db.PEMINJAMAN.find((p) => p.id_peminjaman === id_peminjaman);
+      const detail = db.DETAIL_PEMINJAMAN.find((d) => d.id_detail === id_detail);
+      if (!loan || !detail) return;
+      const book = db.BUKU.find((b) => b.id_buku === detail.id_buku);
+
+      const fd = new FormData(e.target);
+      const tanggal_pengembalian = fd.get('tanggal_pengembalian');
+      const kondisi_saat_dikembalikan = fd.get('kondisi_saat_dikembalikan');
+      const calc = calculateFine(loan.tanggal_jatuh_tempo, tanggal_pengembalian, kondisi_saat_dikembalikan);
+
+      db.PENGEMBALIAN.push({
+        id_pengembalian: nextId(db.PENGEMBALIAN, 'id_pengembalian'),
+        tanggal_pengembalian,
+        kondisi_saat_dikembalikan,
+        jumlah_denda: calc.total,
+        status_denda: calc.total === 0 ? 'Lunas' : 'Belum Lunas',
+        id_detail,
+      });
+
+      loan.status_peminjaman = 'Dikembalikan';
+      if (book) book.stok += detail.jumlah_buku;
+
+      saveDB();
+      closeModal();
+      showToast(`Pengembalian berhasil dicatat! Stok buku dipulihkan.`);
+      render();
+    }
+
+    function markFinePaid(id_pengembalian) {
+      const ret = db.PENGEMBALIAN.find((r) => r.id_pengembalian === id_pengembalian);
+      if (!ret) return;
+      ret.status_denda = 'Lunas';
+      saveDB();
+      showToast(`Denda #${id_pengembalian} berhasil ditandai Lunas.`);
+      render();
+    }
+
+    // --- DATABASE RESET & SQL EXPORT ---
+    function resetDatabase() {
+      openConfirmModal({
+        title: 'Reset Data ke Data Awal?',
+        message: 'Seluruh perubahan pada 7 tabel akan dikembalikan ke data simulasi awal sesuai Tugas Personal 1.',
+        confirmLabel: 'Reset Database',
+        onConfirm: () => {
+          db = getSeedData();
+          saveDB();
+          showToast('Database berhasil di-reset ke data simulasi awal.');
+          render();
+        },
+      });
+    }
+
+    function downloadSQLDump() {
+      const esc = (v) => (v === null || v === undefined ? 'NULL' : `'${String(v).replace(/'/g, "''")}'`);
+      let sql = `-- =========================================================\n`;
+      sql += `-- SQL DUMP: SIM-PERPUS UIN WALISONGO SEMARANG\n`;
+      sql += `-- Generated: ${new Date().toLocaleString('id-ID')}\n`;
+      sql += `-- =========================================================\n\n`;
+      sql += `CREATE DATABASE IF NOT EXISTS db_peminjaman DEFAULT CHARACTER SET = 'utf8mb4';\nUSE db_peminjaman;\n\n`;
+
+      sql += `CREATE TABLE PENGGUNA (\n  id_pengguna INT NOT NULL,\n  username VARCHAR(50) NOT NULL,\n  password VARCHAR(255) NOT NULL,\n  jenis_pengguna VARCHAR(20) NOT NULL,\n  PRIMARY KEY (id_pengguna)\n);\n\n`;
+      sql += `CREATE TABLE ANGGOTA (\n  id_anggota INT NOT NULL,\n  nim VARCHAR(20) NOT NULL,\n  nama VARCHAR(100) NOT NULL,\n  alamat VARCHAR(255) NOT NULL,\n  no_telepon VARCHAR(20) NOT NULL,\n  jenis_kelamin VARCHAR(15) NOT NULL,\n  email VARCHAR(100) NOT NULL,\n  program_studi VARCHAR(100) NOT NULL,\n  id_pengguna INT NOT NULL,\n  PRIMARY KEY (id_anggota),\n  FOREIGN KEY (id_pengguna) REFERENCES PENGGUNA(id_pengguna),\n  UNIQUE (id_pengguna)\n);\n\n`;
+      sql += `CREATE TABLE KATEGORI (\n  id_kategori INT NOT NULL,\n  nama_kategori VARCHAR(100) NOT NULL,\n  PRIMARY KEY (id_kategori)\n);\n\n`;
+      sql += `CREATE TABLE BUKU (\n  id_buku INT NOT NULL,\n  judul_buku VARCHAR(150) NOT NULL,\n  pengarang VARCHAR(100) NOT NULL,\n  stok INT NOT NULL,\n  tahun_terbit INT NOT NULL,\n  penerbit VARCHAR(100) NOT NULL,\n  lokasi_rak VARCHAR(30) NOT NULL,\n  id_kategori INT NOT NULL,\n  PRIMARY KEY (id_buku),\n  FOREIGN KEY (id_kategori) REFERENCES KATEGORI(id_kategori)\n);\n\n`;
+      sql += `CREATE TABLE PEMINJAMAN (\n  id_peminjaman INT NOT NULL,\n  status_peminjaman VARCHAR(30) NOT NULL,\n  tanggal_pengajuan DATE NOT NULL,\n  tanggal_peminjaman DATE NULL,\n  tanggal_persetujuan DATE NULL,\n  tanggal_jatuh_tempo DATE NULL,\n  id_anggota INT NOT NULL,\n  PRIMARY KEY (id_peminjaman),\n  FOREIGN KEY (id_anggota) REFERENCES ANGGOTA(id_anggota)\n);\n\n`;
+      sql += `CREATE TABLE DETAIL_PEMINJAMAN (\n  id_detail INT NOT NULL,\n  jumlah_buku INT NOT NULL,\n  kondisi_saat_dipinjam VARCHAR(50) NOT NULL,\n  id_peminjaman INT NOT NULL,\n  id_buku INT NOT NULL,\n  PRIMARY KEY (id_detail),\n  FOREIGN KEY (id_peminjaman) REFERENCES PEMINJAMAN(id_peminjaman),\n  FOREIGN KEY (id_buku) REFERENCES BUKU(id_buku)\n);\n\n`;
+      sql += `CREATE TABLE PENGEMBALIAN (\n  id_pengembalian INT NOT NULL,\n  tanggal_pengembalian DATE NOT NULL,\n  kondisi_saat_dikembalikan VARCHAR(50) NOT NULL,\n  jumlah_denda NUMERIC(10,2) NOT NULL,\n  status_denda VARCHAR(30) NOT NULL,\n  id_detail INT NOT NULL,\n  PRIMARY KEY (id_pengembalian),\n  FOREIGN KEY (id_detail) REFERENCES DETAIL_PEMINJAMAN(id_detail),\n  UNIQUE (id_detail)\n);\n\n`;
+
+      const dumpTable = (name, cols, rows) => {
+        if (!rows.length) return '';
+        const vals = rows
+          .map((r) => `(${cols.map((c) => (typeof r[c] === 'number' ? r[c] : r[c] === '' ? 'NULL' : esc(r[c]))).join(', ')})`)
+          .join(',\n');
+        return `INSERT INTO ${name} (${cols.join(', ')}) VALUES\n${vals};\n\n`;
+      };
+
+      sql += dumpTable('PENGGUNA', ['id_pengguna', 'username', 'password', 'jenis_pengguna'], db.PENGGUNA);
+      sql += dumpTable('ANGGOTA', ['id_anggota', 'nim', 'nama', 'alamat', 'no_telepon', 'jenis_kelamin', 'email', 'program_studi', 'id_pengguna'], db.ANGGOTA);
+      sql += dumpTable('KATEGORI', ['id_kategori', 'nama_kategori'], db.KATEGORI);
+      sql += dumpTable('BUKU', ['id_buku', 'judul_buku', 'pengarang', 'stok', 'tahun_terbit', 'penerbit', 'lokasi_rak', 'id_kategori'], db.BUKU);
+      sql += dumpTable('PEMINJAMAN', ['id_peminjaman', 'status_peminjaman', 'tanggal_pengajuan', 'tanggal_peminjaman', 'tanggal_persetujuan', 'tanggal_jatuh_tempo', 'id_anggota'], db.PEMINJAMAN);
+      sql += dumpTable('DETAIL_PEMINJAMAN', ['id_detail', 'jumlah_buku', 'kondisi_saat_dipinjam', 'id_peminjaman', 'id_buku'], db.DETAIL_PEMINJAMAN);
+      sql += dumpTable('PENGEMBALIAN', ['id_pengembalian', 'tanggal_pengembalian', 'kondisi_saat_dikembalikan', 'jumlah_denda', 'status_denda', 'id_detail'], db.PENGEMBALIAN);
+
+      const blob = new Blob([sql], { type: 'application/sql' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'db_peminjaman_uin_walisongo.sql';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('File SQL (DDL + DML) berhasil diunduh!');
+    }
+
+    // =========================================================================
+    // 5. UI VIEWS RENDERING
+    // =========================================================================
+    function renderAuthScreen() {
+      const isLogin = state.authTab === 'login';
+      return `
+        <div class="min-h-screen bg-gradient-to-br from-emerald-950 via-emerald-900 to-slate-900 flex items-center justify-center p-4 sm:p-6">
+          <div class="w-full max-w-5xl bg-white rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12">
+            <!-- Left Institutional Banner -->
+            <div class="lg:col-span-5 bg-gradient-to-br from-emerald-700 to-emerald-900 p-8 sm:p-10 text-white flex flex-col justify-between relative overflow-hidden">
+              <div class="absolute -top-20 -right-20 w-64 h-64 rounded-full bg-emerald-500/20 blur-2xl"></div>
+              <div class="absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-amber-400/15 blur-2xl"></div>
+
+              <div class="relative z-10">
+                <div class="inline-flex items-center gap-3 px-3.5 py-2 rounded-2xl bg-white/10 border border-white/15 backdrop-blur-sm mb-8">
+                  <div class="w-9 h-9 rounded-xl bg-amber-400 text-emerald-950 flex items-center justify-center font-extrabold text-lg shadow">
+                    <i data-lucide="book-open-check" class="w-5 h-5"></i>
+                  </div>
+                  <div class="leading-tight">
+                    <p class="text-xs font-semibold text-emerald-200 uppercase tracking-wider">UIN Walisongo Semarang</p>
+                    <p class="text-sm font-bold text-white">SIM-PERPUS Digital</p>
+                  </div>
+                </div>
+
+                <h1 class="text-2xl sm:text-3xl font-extrabold leading-tight tracking-tight">
+                  Sistem Informasi Peminjaman & Pengembalian Buku
+                </h1>
+                <p class="mt-3 text-sm text-emerald-100/90 leading-relaxed">
+                  Layanan sirkulasi dan katalog online (OPAC) terintegrasi Perpustakaan General Library Kampus III UIN Walisongo Semarang.
+                </p>
+
+                <div class="mt-8 space-y-3">
+                  <div class="flex items-center gap-3 text-xs sm:text-sm text-emerald-50">
+                    <span class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i data-lucide="search" class="w-4 h-4 text-amber-300"></i></span>
+                    <span>Pencarian Katalog OPAC & Lokasi Rak Real-Time</span>
+                  </div>
+                  <div class="flex items-center gap-3 text-xs sm:text-sm text-emerald-50">
+                    <span class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i data-lucide="arrow-left-right" class="w-4 h-4 text-amber-300"></i></span>
+                    <span>Pengajuan Peminjaman & Pengembalian Terstruktur</span>
+                  </div>
+                  <div class="flex items-center gap-3 text-xs sm:text-sm text-emerald-50">
+                    <span class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center shrink-0"><i data-lucide="calculator" class="w-4 h-4 text-amber-300"></i></span>
+                    <span>Kalkulasi Denda Keterlambatan & Kondisi Otomatis</span>
+                  </div>
+                </div>
+              </div>
+
+              <div class="relative z-10 mt-10 pt-6 border-t border-white/15 text-xs text-emerald-200/80">
+                Jl. Prof. Dr. Hamka Km. 2, Ngaliyan, Semarang • Fakultas Sains & Teknologi
+              </div>
+            </div>
+
+            <!-- Right Auth Forms -->
+            <div class="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+              <div class="flex p-1 bg-slate-100 rounded-xl mb-6 w-full max-w-xs">
+                <button onclick="state.authTab='login'; render()" class="flex-1 py-2 text-sm font-semibold rounded-lg transition ${isLogin ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}">Masuk</button>
+                <button onclick="state.authTab='register'; render()" class="flex-1 py-2 text-sm font-semibold rounded-lg transition ${!isLogin ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'}">Daftar Anggota</button>
+              </div>
+
+              ${isLogin ? `
+                <div>
+                  <h2 class="text-2xl font-bold text-slate-900">Selamat Datang Kembali</h2>
+                  <p class="text-sm text-slate-500 mt-1">Masuk menggunakan akun Admin atau Anggota Perpustakaan.</p>
+
+                  <form onsubmit="handleLoginSubmit(event)" class="mt-6 space-y-4">
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username</label>
+                      <div class="relative">
+                        <i data-lucide="user" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input name="username" required placeholder="Masukkan username (contoh: admin01)" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm" />
+                      </div>
+                    </div>
+                    <div>
+                      <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Password</label>
+                      <div class="relative">
+                        <i data-lucide="lock" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                        <input name="password" type="password" required placeholder="••••••••" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm" />
+                      </div>
+                    </div>
+                    <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md shadow-emerald-600/20 transition flex items-center justify-center gap-2">
+                      <i data-lucide="log-in" class="w-4 h-4"></i> Masuk ke Sistem
+                    </button>
+                  </form>
+
+                  <div class="mt-8 pt-6 border-t border-slate-100">
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Demo Login Cepat (1-Klik Pengujian)</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <button onclick="loginUser('admin01', 'admin123')" class="p-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-left transition group">
+                        <div class="flex items-center justify-between">
+                          <span class="text-xs font-bold text-emerald-800">Admin Perpustakaan</span>
+                          <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+                        </div>
+                        <p class="text-[11px] text-emerald-700/80 mt-0.5">admin01 / admin123</p>
+                      </button>
+                      <button onclick="loginUser('anggota01', 'anggota123')" class="p-3 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-left transition group">
+                        <div class="flex items-center justify-between">
+                          <span class="text-xs font-bold text-amber-900">Anggota (Andi Saputra)</span>
+                          <i data-lucide="graduation-cap" class="w-4 h-4 text-amber-600"></i>
+                        </div>
+                        <p class="text-[11px] text-amber-800/80 mt-0.5">anggota01 / anggota123</p>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ` : `
+                <div>
+                  <h2 class="text-xl font-bold text-slate-900">Pendaftaran Anggota Baru</h2>
+                  <p class="text-xs text-slate-500 mt-1">Data akan otomatis tersimpan ke tabel PENGGUNA dan ANGGOTA.</p>
+
+                  <form onsubmit="handleRegisterSubmit(event)" class="mt-4 space-y-3">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input name="username" required placeholder="Username *" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
+                      <input name="password" type="password" required placeholder="Password *" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input name="nim" required placeholder="NIM (contoh: 25080960001) *" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
+                      <input name="nama" required placeholder="Nama Lengkap *" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input name="program_studi" required placeholder="Program Studi *" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
+                      <select name="jenis_kelamin" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white outline-none">
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                      </select>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <input name="email" type="email" required placeholder="Email *" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
+                      <input name="no_telepon" required placeholder="No. Telepon *" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
+                    </div>
+                    <input name="alamat" required placeholder="Alamat Domisili *" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:border-emerald-500 outline-none" />
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-md transition">
+                      Daftar & Masuk Sekarang
+                    </button>
+                  </form>
+                </div>
+              `}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- DASHBOARD VIEW ---
+    function renderDashboard() {
+      const isAdmin = state.user.jenis_pengguna === 'Admin';
+      const totalJudul = db.BUKU.length;
+      const totalStok = db.BUKU.reduce((s, b) => s + b.stok, 0);
+      const totalAnggota = db.ANGGOTA.length;
+      const totalPeminjaman = db.PEMINJAMAN.length;
+      const totalBukuDipinjam = db.DETAIL_PEMINJAMAN.reduce((s, d) => s + d.jumlah_buku, 0);
+      const totalDendaBelumLunas = db.PENGEMBALIAN.filter((r) => r.status_denda === 'Belum Lunas').reduce((s, r) => s + r.jumlah_denda, 0);
+      const lowStockBooks = db.BUKU.filter((b) => b.stok < 8).sort((a, b) => a.stok - b.stok);
+
+      // Breakdown per category
+      const maxBookInCat = Math.max(1, ...db.KATEGORI.map((k) => db.BUKU.filter((b) => b.id_kategori === k.id_kategori).length));
+
+      // Recent transactions
+      const recentLoans = [...db.PEMINJAMAN]
+        .sort((a, b) => b.id_peminjaman - a.id_peminjaman)
+        .slice(0, 5)
+        .map((p) => {
+          const anggota = db.ANGGOTA.find((a) => a.id_anggota === p.id_anggota);
+          const detail = db.DETAIL_PEMINJAMAN.find((d) => d.id_peminjaman === p.id_peminjaman);
+          const book = detail ? db.BUKU.find((b) => b.id_buku === detail.id_buku) : null;
+          return { ...p, anggota, book };
+        });
+
+      const statusBadge = (st) => {
+        const map = {
+          Menunggu: 'bg-amber-100 text-amber-800',
+          Disetujui: 'bg-sky-100 text-sky-800',
+          Dikembalikan: 'bg-emerald-100 text-emerald-800',
+          Ditolak: 'bg-rose-100 text-rose-800',
+        };
+        return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${map[st] || 'bg-slate-100 text-slate-700'}">${escapeHTML(st)}</span>`;
+      };
+
+      const anggota = getLoggedAnggota();
+
+      return `
+        <div class="space-y-6">
+          <!-- Hero Welcome -->
+          <div class="rounded-2xl bg-gradient-to-r from-emerald-700 via-emerald-600 to-teal-600 p-6 text-white shadow-lg shadow-emerald-700/15 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 text-xs font-semibold text-emerald-50 mb-2">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-300"></i>
+                ${isAdmin ? 'Panel Administrator Sirkulasi' : 'Portal Anggota Perpustakaan'}
+              </span>
+              <h2 class="text-xl sm:text-2xl font-extrabold">
+                Assalamu'alaikum, ${escapeHTML(isAdmin ? 'Petugas Admin' : anggota?.nama || state.user.username)}!
+              </h2>
+              <p class="text-sm text-emerald-100 mt-1">
+                ${isAdmin ? 'Pantau sirkulasi peminjaman, pengembalian, denda, dan ketersediaan koleksi secara real-time.' : `NIM ${escapeHTML(anggota?.nim || '-')} • Program Studi ${escapeHTML(anggota?.program_studi || '-')}`}
+              </p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="state.activePage='opac'; render()" class="px-4 py-2.5 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 font-semibold text-sm shadow-sm transition flex items-center gap-2">
+                <i data-lucide="search" class="w-4 h-4"></i> Jelajahi OPAC
+              </button>
+              ${isAdmin ? `
+                <button onclick="openWalkInLoanModal()" class="px-4 py-2.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 font-semibold text-sm shadow-sm transition flex items-center gap-2">
+                  <i data-lucide="plus-circle" class="w-4 h-4"></i> Catat Pinjam
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- KPI Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Koleksi Buku</span>
+                <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center"><i data-lucide="library" class="w-5 h-5"></i></div>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900 mt-3">${totalJudul} <span class="text-sm font-medium text-slate-500">Judul</span></p>
+              <p class="text-xs text-emerald-700 font-medium mt-1">Total ${totalStok} eksemplar tersedia</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Anggota Aktif</span>
+                <div class="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center"><i data-lucide="users" class="w-5 h-5"></i></div>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900 mt-3">${totalAnggota} <span class="text-sm font-medium text-slate-500">Mahasiswa</span></p>
+              <p class="text-xs text-slate-500 mt-1">Terdaftar pada tabel ANGGOTA</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Rekap Peminjaman</span>
+                <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center"><i data-lucide="book-up" class="w-5 h-5"></i></div>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900 mt-3">${totalPeminjaman} <span class="text-sm font-medium text-slate-500">Transaksi</span></p>
+              <p class="text-xs text-indigo-600 font-medium mt-1">SUM: ${totalBukuDipinjam} buku dipinjam</p>
+            </div>
+
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-sm">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Denda Belum Lunas</span>
+                <div class="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center"><i data-lucide="wallet" class="w-5 h-5"></i></div>
+              </div>
+              <p class="text-2xl font-extrabold text-slate-900 mt-3">${formatRupiah(totalDendaBelumLunas)}</p>
+              <p class="text-xs text-amber-700 font-medium mt-1">${db.PENGEMBALIAN.filter((r) => r.status_denda === 'Belum Lunas').length} tagihan belum lunas</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Low Stock Alert Widget (WHERE stok < 8) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden flex flex-col">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div class="flex items-center gap-2.5">
+                  <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center"><i data-lucide="alert-triangle" class="w-4 h-4"></i></span>
+                  <div>
+                    <h3 class="text-sm font-bold text-slate-900">Buku dengan Stok Menipis (&lt; 8)</h3>
+                    <p class="text-[11px] text-slate-500">Query: WHERE stok &lt; 8 ORDER BY stok</p>
+                  </div>
+                </div>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-100 text-amber-800">${lowStockBooks.length}</span>
+              </div>
+              <div class="p-4 divide-y divide-slate-100 flex-1">
+                ${lowStockBooks.length ? lowStockBooks.map((b) => `
+                  <div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <p class="text-sm font-semibold text-slate-800 truncate">${escapeHTML(b.judul_buku)}</p>
+                      <p class="text-xs text-slate-500">${escapeHTML(b.pengarang)} • Rak ${escapeHTML(b.lokasi_rak)}</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-bold shrink-0 ${b.stok <= 2 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-800'}">Stok: ${b.stok}</span>
+                  </div>
+                `).join('') : `<p class="text-sm text-slate-500 text-center py-6">Semua koleksi buku memiliki stok aman (&ge; 8).</p>`}
+              </div>
+            </div>
+
+            <!-- Category Breakdown -->
+            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5">
+              <div class="flex items-center justify-between mb-4">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Distribusi Koleksi per Kategori</h3>
+                  <p class="text-xs text-slate-500">Relasi KATEGORI (1:N) → BUKU</p>
+                </div>
+                <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg">${db.KATEGORI.length} Kategori</span>
+              </div>
+              <div class="space-y-3.5">
+                ${db.KATEGORI.map((k) => {
+                  const booksInCat = db.BUKU.filter((b) => b.id_kategori === k.id_kategori);
+                  const count = booksInCat.length;
+                  const stokSum = booksInCat.reduce((s, b) => s + b.stok, 0);
+                  const pct = Math.round((count / maxBookInCat) * 100);
+                  return `
+                    <div>
+                      <div class="flex justify-between text-xs mb-1">
+                        <span class="font-semibold text-slate-700">${escapeHTML(k.nama_kategori)}</span>
+                        <span class="text-slate-500">${count} judul (${stokSum} eks)</span>
+                      </div>
+                      <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 rounded-full transition-all duration-500" style="width: ${pct}%"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Activity Feed -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">Aktivitas Transaksi Terbaru</h3>
+              <button onclick="state.activePage='${isAdmin ? 'transaksi' : 'riwayat'}'; render()" class="text-xs font-semibold text-emerald-700 hover:underline">Lihat Semua →</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+                  <tr>
+                    <th class="px-5 py-3">ID</th>
+                    <th class="px-5 py-3">Anggota</th>
+                    <th class="px-5 py-3">Buku</th>
+                    <th class="px-5 py-3">Tgl Pengajuan</th>
+                    <th class="px-5 py-3">Status</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${recentLoans.map((l) => `
+                    <tr class="hover:bg-slate-50/70">
+                      <td class="px-5 py-3 font-mono text-xs text-slate-500">#${l.id_peminjaman}</td>
+                      <td class="px-5 py-3 font-medium text-slate-800">${escapeHTML(l.anggota?.nama || '-')}</td>
+                      <td class="px-5 py-3 text-slate-600">${escapeHTML(l.book?.judul_buku || '-')}</td>
+                      <td class="px-5 py-3 text-slate-500 text-xs">${formatDateID(l.tanggal_pengajuan)}</td>
+                      <td class="px-5 py-3">${statusBadge(l.status_peminjaman)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- OPAC CATALOG VIEW ---
+    function renderOPAC() {
+      const isAdmin = state.user.jenis_pengguna === 'Admin';
+      const q = state.opacSearch.toLowerCase();
+      const filtered = db.BUKU.filter((b) => {
+        const matchText =
+          !q ||
+          b.judul_buku.toLowerCase().includes(q) ||
+          b.pengarang.toLowerCase().includes(q) ||
+          b.penerbit.toLowerCase().includes(q) ||
+          b.lokasi_rak.toLowerCase().includes(q);
+        const matchKat = state.opacKategori === 'all' || b.id_kategori === Number(state.opacKategori);
+        const matchStock =
+          state.opacFilter === 'all' ||
+          (state.opacFilter === 'tersedia' && b.stok > 0) ||
+          (state.opacFilter === 'menipis' && b.stok < 8);
+        return matchText && matchKat && matchStock;
+      });
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Katalog Buku Online (OPAC)</h2>
+              <p class="text-sm text-slate-500">Cari koleksi buku cetak, cek ketersediaan stok, dan lokasi rak secara real-time.</p>
+            </div>
+            ${isAdmin ? `
+              <button onclick="openBookModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm flex items-center gap-2 self-start">
+                <i data-lucide="plus" class="w-4 h-4"></i> Tambah Buku
+              </button>
+            ` : ''}
+          </div>
+
+          <!-- Search & Filter Bar -->
+          <div class="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-sm flex flex-col md:flex-row gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+              <input
+                type="text"
+                value="${escapeHTML(state.opacSearch)}"
+                oninput="state.opacSearch=this.value; renderOPACGridOnly()"
+                placeholder="Cari judul buku, pengarang, penerbit, atau rak (misal: A1)..."
+                class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 outline-none text-sm"
+              />
+            </div>
+            <select onchange="state.opacKategori=this.value; render()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:border-emerald-500">
+              <option value="all">Semua Kategori</option>
+              ${db.KATEGORI.map((k) => `<option value="${k.id_kategori}" ${Number(state.opacKategori) === k.id_kategori ? 'selected' : ''}>${escapeHTML(k.nama_kategori)}</option>`).join('')}
+            </select>
+            <div class="flex p-1 bg-slate-100 rounded-xl shrink-0">
+              <button onclick="state.opacFilter='all'; render()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.opacFilter === 'all' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">Semua</button>
+              <button onclick="state.opacFilter='tersedia'; render()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.opacFilter === 'tersedia' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">Tersedia</button>
+              <button onclick="state.opacFilter='menipis'; render()" class="px-3 py-1.5 rounded-lg text-xs font-semibold ${state.opacFilter === 'menipis' ? 'bg-white text-amber-700 shadow-sm' : 'text-slate-600'}">Stok &lt; 8</button>
+            </div>
+          </div>
+
+          <!-- Book Grid -->
+          <div id="opac-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            ${renderOPACCards(filtered, isAdmin)}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderOPACGridOnly() {
+      const grid = document.getElementById('opac-grid');
+      if (!grid) return;
+      const isAdmin = state.user.jenis_pengguna === 'Admin';
+      const q = state.opacSearch.toLowerCase();
+      const filtered = db.BUKU.filter((b) => {
+        const matchText =
+          !q ||
+          b.judul_buku.toLowerCase().includes(q) ||
+          b.pengarang.toLowerCase().includes(q) ||
+          b.penerbit.toLowerCase().includes(q) ||
+          b.lokasi_rak.toLowerCase().includes(q);
+        const matchKat = state.opacKategori === 'all' || b.id_kategori === Number(state.opacKategori);
+        const matchStock =
+          state.opacFilter === 'all' ||
+          (state.opacFilter === 'tersedia' && b.stok > 0) ||
+          (state.opacFilter === 'menipis' && b.stok < 8);
+        return matchText && matchKat && matchStock;
+      });
+      grid.innerHTML = renderOPACCards(filtered, isAdmin);
+      lucide.createIcons();
+    }
+
+    function renderOPACCards(books, isAdmin) {
+      if (!books.length) {
+        return `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-10 text-center text-slate-500">
+          <i data-lucide="book-x" class="w-10 h-10 mx-auto text-slate-300 mb-2"></i>
+          <p class="font-semibold text-slate-700">Tidak ada buku yang cocok</p>
+          <p class="text-xs mt-1">Coba ubah kata kunci pencarian atau filter kategori.</p>
+        </div>`;
+      }
+      return books.map((b) => {
+        const kat = db.KATEGORI.find((k) => k.id_kategori === b.id_kategori)?.nama_kategori || '-';
+        const stockClass = b.stok === 0 ? 'bg-rose-100 text-rose-700' : b.stok < 8 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800';
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold">${escapeHTML(kat)}</span>
+                <span class="px-2.5 py-1 rounded-lg text-xs font-bold ${stockClass}">Stok: ${b.stok}</span>
+              </div>
+              <h3 class="text-base font-bold text-slate-900 leading-snug">${escapeHTML(b.judul_buku)}</h3>
+              <p class="text-xs text-slate-500 mt-1 flex items-center gap-1.5">
+                <i data-lucide="pen-tool" class="w-3.5 h-3.5 text-slate-400"></i> ${escapeHTML(b.pengarang)}
+              </p>
+              <div class="mt-4 pt-3 border-t border-slate-100 grid grid-cols-2 gap-2 text-xs text-slate-600">
+                <div class="flex items-center gap-1.5"><i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-400"></i> <span class="truncate">${escapeHTML(b.penerbit)}</span></div>
+                <div class="flex items-center gap-1.5"><i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i> ${b.tahun_terbit}</div>
+                <div class="flex items-center gap-1.5 col-span-2"><i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-600"></i> Lokasi: <strong class="text-slate-800">Rak ${escapeHTML(b.lokasi_rak)}</strong></div>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2">
+              ${!isAdmin ? `
+                <button onclick="openLoanRequestModal(${b.id_buku})" ${b.stok < 1 ? 'disabled' : ''} class="w-full py-2.5 rounded-xl text-xs font-semibold transition flex items-center justify-center gap-1.5 ${b.stok < 1 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm'}">
+                  <i data-lucide="book-plus" class="w-4 h-4"></i> ${b.stok < 1 ? 'Stok Habis' : 'Ajukan Peminjaman'}
+                </button>
+              ` : `
+                <button onclick="openBookModal(${b.id_buku})" class="flex-1 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center justify-center gap-1.5">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i> Edit
+                </button>
+                <button onclick="deleteBook(${b.id_buku})" class="px-3 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold">
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              `}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- MANAJEMEN DATA (ADMIN CRUD: BUKU, KATEGORI, ANGGOTA) ---
+    function renderManajemen() {
+      const tab = state.manajemenTab;
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Manajemen Master Data</h2>
+              <p class="text-sm text-slate-500">Kelola data koleksi buku, kategori, serta data anggota & akun pengguna.</p>
+            </div>
+            <div class="flex p-1 bg-slate-200/70 rounded-xl self-start">
+              <button onclick="state.manajemenTab='buku'; render()" class="px-4 py-2 rounded-lg text-xs font-semibold transition ${tab === 'buku' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">Kelola Buku</button>
+              <button onclick="state.manajemenTab='kategori'; render()" class="px-4 py-2 rounded-lg text-xs font-semibold transition ${tab === 'kategori' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">Kategori</button>
+              <button onclick="state.manajemenTab='anggota'; render()" class="px-4 py-2 rounded-lg text-xs font-semibold transition ${tab === 'anggota' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">Anggota & Pengguna</button>
+            </div>
+          </div>
+
+          ${tab === 'buku' ? `
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-sm font-bold text-slate-900">Daftar Koleksi Buku (${db.BUKU.length})</h3>
+                <button onclick="openBookModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="plus" class="w-4 h-4"></i> Tambah Buku
+                </button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+                    <tr>
+                      <th class="px-4 py-3">ID</th>
+                      <th class="px-4 py-3">Judul & Pengarang</th>
+                      <th class="px-4 py-3">Kategori</th>
+                      <th class="px-4 py-3">Penerbit / Tahun</th>
+                      <th class="px-4 py-3">Rak</th>
+                      <th class="px-4 py-3">Stok</th>
+                      <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${db.BUKU.map((b) => {
+                      const kat = db.KATEGORI.find((k) => k.id_kategori === b.id_kategori)?.nama_kategori || '-';
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-3 font-mono text-xs text-slate-500">${b.id_buku}</td>
+                          <td class="px-4 py-3">
+                            <p class="font-semibold text-slate-900">${escapeHTML(b.judul_buku)}</p>
+                            <p class="text-xs text-slate-500">${escapeHTML(b.pengarang)}</p>
+                          </td>
+                          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-xs font-medium">${escapeHTML(kat)}</span></td>
+                          <td class="px-4 py-3 text-xs text-slate-600">${escapeHTML(b.penerbit)} (${b.tahun_terbit})</td>
+                          <td class="px-4 py-3 font-semibold text-xs">${escapeHTML(b.lokasi_rak)}</td>
+                          <td class="px-4 py-3"><span class="px-2 py-0.5 rounded-md text-xs font-bold ${b.stok < 8 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-800'}">${b.stok}</span></td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <button onclick="openBookModal(${b.id_buku})" class="p-1.5 rounded-lg text-slate-500 hover:text-emerald-700 hover:bg-emerald-50"><i data-lucide="pencil" class="w-4 h-4"></i></button>
+                            <button onclick="deleteBook(${b.id_buku})" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : tab === 'kategori' ? `
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              <div class="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 h-fit">
+                <h3 class="text-sm font-bold text-slate-900 mb-3">Tambah Kategori Baru</h3>
+                <form onsubmit="addCategoryForm(event)" class="space-y-3">
+                  <input name="nama_kategori" required placeholder="Contoh: Hukum Islam / Ekonomi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 focus:border-emerald-500 outline-none text-sm" />
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">Simpan Kategori</button>
+                </form>
+              </div>
+              <div class="lg:col-span-8 bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+                    <tr>
+                      <th class="px-5 py-3">ID</th>
+                      <th class="px-5 py-3">Nama Kategori</th>
+                      <th class="px-5 py-3">Jumlah Buku</th>
+                      <th class="px-5 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${db.KATEGORI.map((k) => {
+                      const count = db.BUKU.filter((b) => b.id_kategori === k.id_kategori).length;
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-5 py-3 font-mono text-xs text-slate-500">${k.id_kategori}</td>
+                          <td class="px-5 py-3 font-semibold text-slate-800">${escapeHTML(k.nama_kategori)}</td>
+                          <td class="px-5 py-3 text-xs text-slate-600">${count} judul buku</td>
+                          <td class="px-5 py-3 text-right">
+                            <button onclick="deleteCategory(${k.id_kategori})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : `
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Data Anggota & Akun Pengguna (JOIN ANGGOTA + PENGGUNA)</h3>
+                  <p class="text-xs text-slate-500">Menampilkan relasi 1:1 antara tabel ANGGOTA dan PENGGUNA.</p>
+                </div>
+                <button onclick="openAddMemberModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                  <i data-lucide="user-plus" class="w-4 h-4"></i> Tambah Anggota
+                </button>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+                    <tr>
+                      <th class="px-4 py-3">NIM</th>
+                      <th class="px-4 py-3">Nama Lengkap</th>
+                      <th class="px-4 py-3">Username / Role</th>
+                      <th class="px-4 py-3">Program Studi</th>
+                      <th class="px-4 py-3">Kontak & Alamat</th>
+                      <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${db.ANGGOTA.map((a) => {
+                      const user = db.PENGGUNA.find((u) => u.id_pengguna === a.id_pengguna);
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-700">${escapeHTML(a.nim)}</td>
+                          <td class="px-4 py-3">
+                            <p class="font-semibold text-slate-900">${escapeHTML(a.nama)}</p>
+                            <p class="text-xs text-slate-500">${escapeHTML(a.jenis_kelamin)}</p>
+                          </td>
+                          <td class="px-4 py-3">
+                            <span class="font-mono text-xs bg-slate-100 px-2 py-0.5 rounded text-slate-700">${escapeHTML(user?.username || '-')}</span>
+                            <span class="ml-1 text-[11px] font-semibold text-emerald-700">${escapeHTML(user?.jenis_pengguna || '-')}</span>
+                          </td>
+                          <td class="px-4 py-3 text-xs text-slate-700">${escapeHTML(a.program_studi)}</td>
+                          <td class="px-4 py-3 text-xs text-slate-600">
+                            <p>${escapeHTML(a.email)}</p>
+                            <p class="text-slate-400">${escapeHTML(a.no_telepon)} • ${escapeHTML(a.alamat)}</p>
+                          </td>
+                          <td class="px-4 py-3 text-right">
+                            <button onclick="deleteMemberCascade(${a.id_anggota})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50" title="Hapus Anggota (Cascade)">
+                              <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // --- TRANSAKSI SIRKULASI (ADMIN) ---
+    function renderTransaksi() {
+      const tab = state.transaksiTab;
+      const loans = [...db.PEMINJAMAN].sort((a, b) => b.id_peminjaman - a.id_peminjaman);
+      const returns = [...db.PENGEMBALIAN].sort((a, b) => b.id_pengembalian - a.id_pengembalian);
+
+      const statusBadge = (st) => {
+        const map = {
+          Menunggu: 'bg-amber-100 text-amber-800',
+          Disetujui: 'bg-sky-100 text-sky-800',
+          Dikembalikan: 'bg-emerald-100 text-emerald-800',
+          Ditolak: 'bg-rose-100 text-rose-800',
+        };
+        return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${map[st] || 'bg-slate-100 text-slate-700'}">${escapeHTML(st)}</span>`;
+      };
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Transaksi Peminjaman & Pengembalian</h2>
+              <p class="text-sm text-slate-500">Kelola persetujuan peminjaman, proses pengembalian buku, dan pelunasan denda.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex p-1 bg-slate-200/70 rounded-xl">
+                <button onclick="state.transaksiTab='peminjaman'; render()" class="px-4 py-2 rounded-lg text-xs font-semibold ${tab === 'peminjaman' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">Peminjaman (${loans.length})</button>
+                <button onclick="state.transaksiTab='pengembalian'; render()" class="px-4 py-2 rounded-lg text-xs font-semibold ${tab === 'pengembalian' ? 'bg-white text-emerald-700 shadow-sm' : 'text-slate-600'}">Pengembalian & Denda (${returns.length})</button>
+              </div>
+              <button onclick="openWalkInLoanModal()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i> Catat Pinjam
+              </button>
+            </div>
+          </div>
+
+          ${tab === 'peminjaman' ? `
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+                    <tr>
+                      <th class="px-4 py-3">ID</th>
+                      <th class="px-4 py-3">Anggota</th>
+                      <th class="px-4 py-3">Buku & Jumlah</th>
+                      <th class="px-4 py-3">Pengajuan / Pinjam</th>
+                      <th class="px-4 py-3">Jatuh Tempo</th>
+                      <th class="px-4 py-3">Status</th>
+                      <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${loans.map((p) => {
+                      const anggota = db.ANGGOTA.find((a) => a.id_anggota === p.id_anggota);
+                      const detail = db.DETAIL_PEMINJAMAN.find((d) => d.id_peminjaman === p.id_peminjaman);
+                      const book = detail ? db.BUKU.find((b) => b.id_buku === detail.id_buku) : null;
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-3 font-mono text-xs text-slate-500">#${p.id_peminjaman}</td>
+                          <td class="px-4 py-3">
+                            <p class="font-semibold text-slate-900">${escapeHTML(anggota?.nama || '-')}</p>
+                            <p class="text-xs text-slate-500">${escapeHTML(anggota?.nim || '-')}</p>
+                          </td>
+                          <td class="px-4 py-3">
+                            <p class="font-medium text-slate-800">${escapeHTML(book?.judul_buku || '-')}</p>
+                            <p class="text-xs text-slate-500">${detail?.jumlah_buku || 1} eks • Kondisi: ${escapeHTML(detail?.kondisi_saat_dipinjam || 'Baik')}</p>
+                          </td>
+                          <td class="px-4 py-3 text-xs text-slate-600">
+                            <p>Ajuan: ${formatDateID(p.tanggal_pengajuan)}</p>
+                            <p class="text-slate-400">Pinjam: ${formatDateID(p.tanggal_peminjaman)}</p>
+                          </td>
+                          <td class="px-4 py-3 text-xs font-semibold text-amber-700">${formatDateID(p.tanggal_jatuh_tempo)}</td>
+                          <td class="px-4 py-3">${statusBadge(p.status_peminjaman)}</td>
+                          <td class="px-4 py-3 text-right whitespace-nowrap">
+                            ${p.status_peminjaman === 'Menunggu' ? `
+                              <button onclick="approveLoan(${p.id_peminjaman})" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold mr-1">Setujui</button>
+                              <button onclick="rejectLoan(${p.id_peminjaman})" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">Tolak</button>
+                            ` : p.status_peminjaman === 'Disetujui' ? `
+                              <button onclick="openReturnModal(${p.id_peminjaman})" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold">Proses Kembali</button>
+                            ` : `<span class="text-xs text-slate-400">Selesai</span>`}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ` : `
+            <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                  <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+                    <tr>
+                      <th class="px-4 py-3">ID</th>
+                      <th class="px-4 py-3">Anggota & Buku</th>
+                      <th class="px-4 py-3">Tgl Kembali</th>
+                      <th class="px-4 py-3">Kondisi Buku</th>
+                      <th class="px-4 py-3">Jumlah Denda</th>
+                      <th class="px-4 py-3">Status Denda</th>
+                      <th class="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${returns.map((r) => {
+                      const detail = db.DETAIL_PEMINJAMAN.find((d) => d.id_detail === r.id_detail);
+                      const loan = detail ? db.PEMINJAMAN.find((p) => p.id_peminjaman === detail.id_peminjaman) : null;
+                      const anggota = loan ? db.ANGGOTA.find((a) => a.id_anggota === loan.id_anggota) : null;
+                      const book = detail ? db.BUKU.find((b) => b.id_buku === detail.id_buku) : null;
+                      return `
+                        <tr class="hover:bg-slate-50/70">
+                          <td class="px-4 py-3 font-mono text-xs text-slate-500">#${r.id_pengembalian}</td>
+                          <td class="px-4 py-3">
+                            <p class="font-semibold text-slate-900">${escapeHTML(anggota?.nama || '-')}</p>
+                            <p class="text-xs text-slate-500">${escapeHTML(book?.judul_buku || '-')}</p>
+                          </td>
+                          <td class="px-4 py-3 text-xs text-slate-600">${formatDateID(r.tanggal_pengembalian)}</td>
+                          <td class="px-4 py-3 text-xs">
+                            <span class="px-2 py-0.5 rounded-md font-medium ${r.kondisi_saat_dikembalikan === 'Baik' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-100 text-amber-800'}">${escapeHTML(r.kondisi_saat_dikembalikan)}</span>
+                          </td>
+                          <td class="px-4 py-3 font-semibold text-slate-800">${formatRupiah(r.jumlah_denda)}</td>
+                          <td class="px-4 py-3">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${r.status_denda === 'Lunas' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-700'}">${escapeHTML(r.status_denda)}</span>
+                          </td>
+                          <td class="px-4 py-3 text-right">
+                            ${r.status_denda === 'Belum Lunas' ? `
+                              <button onclick="markFinePaid(${r.id_pengembalian})" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Tandai Lunas</button>
+                            ` : `<span class="text-xs text-emerald-600 font-medium">✓ Lunas</span>`}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    // --- RIWAYAT & DENDA SAYA (ANGGOTA) ---
+    function renderRiwayatAnggota() {
+      const anggota = getLoggedAnggota();
+      const myLoans = anggota
+        ? db.PEMINJAMAN.filter((p) => p.id_anggota === anggota.id_anggota).sort((a, b) => b.id_peminjaman - a.id_peminjaman)
+        : [];
+
+      const statusBadge = (st) => {
+        const map = {
+          Menunggu: 'bg-amber-100 text-amber-800',
+          Disetujui: 'bg-sky-100 text-sky-800',
+          Dikembalikan: 'bg-emerald-100 text-emerald-800',
+          Ditolak: 'bg-rose-100 text-rose-800',
+        };
+        return `<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${map[st] || 'bg-slate-100 text-slate-700'}">${escapeHTML(st)}</span>`;
+      };
+
+      return `
+        <div class="space-y-6">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Riwayat Peminjaman & Denda Saya</h2>
+            <p class="text-sm text-slate-500">Pantau status pengajuan, batas jatuh tempo pengembalian, dan rincian denda Anda.</p>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-100">
+                  <tr>
+                    <th class="px-5 py-3">ID</th>
+                    <th class="px-5 py-3">Judul Buku</th>
+                    <th class="px-5 py-3">Tgl Pinjam</th>
+                    <th class="px-5 py-3">Jatuh Tempo</th>
+                    <th class="px-5 py-3">Status</th>
+                    <th class="px-5 py-3">Pengembalian & Denda</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${myLoans.length ? myLoans.map((p) => {
+                    const detail = db.DETAIL_PEMINJAMAN.find((d) => d.id_peminjaman === p.id_peminjaman);
+                    const book = detail ? db.BUKU.find((b) => b.id_buku === detail.id_buku) : null;
+                    const ret = detail ? db.PENGEMBALIAN.find((r) => r.id_detail === detail.id_detail) : null;
+                    return `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="px-5 py-3 font-mono text-xs text-slate-500">#${p.id_peminjaman}</td>
+                        <td class="px-5 py-3">
+                          <p class="font-semibold text-slate-900">${escapeHTML(book?.judul_buku || '-')}</p>
+                          <p class="text-xs text-slate-500">${detail?.jumlah_buku || 1} eks</p>
+                        </td>
+                        <td class="px-5 py-3 text-xs text-slate-600">${formatDateID(p.tanggal_peminjaman || p.tanggal_pengajuan)}</td>
+                        <td class="px-5 py-3 text-xs font-semibold text-amber-700">${formatDateID(p.tanggal_jatuh_tempo)}</td>
+                        <td class="px-5 py-3">${statusBadge(p.status_peminjaman)}</td>
+                        <td class="px-5 py-3 text-xs">
+                          ${ret ? `
+                            <p class="font-semibold text-slate-800">${formatRupiah(ret.jumlah_denda)} <span class="${ret.status_denda === 'Lunas' ? 'text-emerald-600' : 'text-rose-600'}">(${ret.status_denda})</span></p>
+                            <p class="text-slate-500">Kembali: ${formatDateID(ret.tanggal_pengembalian)} • ${escapeHTML(ret.kondisi_saat_dikembalikan)}</p>
+                          ` : `<span class="text-slate-400">Belum dikembalikan</span>`}
+                        </td>
+                      </tr>
+                    `;
+                  }).join('') : `
+                    <tr><td colspan="6" class="px-5 py-10 text-center text-slate-500">Belum ada riwayat peminjaman. Silakan jelajahi Katalog OPAC untuk meminjam buku.</td></tr>
+                  `}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // --- INSPEKTOR DATABASE (7 TABEL + EXPORT SQL) ---
+    function renderDatabaseInspector() {
+      const tables = ['PENGGUNA', 'ANGGOTA', 'KATEGORI', 'BUKU', 'PEMINJAMAN', 'DETAIL_PEMINJAMAN', 'PENGEMBALIAN'];
+      const currentRows = db[state.dbTab] || [];
+      const cols = currentRows.length ? Object.keys(currentRows[0]) : [];
+
+      return `
+        <div class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Inspektor Database (7 Tabel Relasional)</h2>
+              <p class="text-sm text-slate-500">Tinjau isi data mentah seluruh tabel ERD/PDM Tugas 1 secara langsung dan ekspor ke MySQL (.sql).</p>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="downloadSQLDump()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm">
+                <i data-lucide="download" class="w-4 h-4"></i> Download SQL (.sql)
+              </button>
+              <button onclick="resetDatabase()" class="px-4 py-2.5 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center gap-1.5">
+                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset Data Awal
+              </button>
+            </div>
+          </div>
+
+          <!-- Table Pills -->
+          <div class="flex flex-wrap gap-2">
+            ${tables.map((t) => `
+              <button onclick="state.dbTab='${t}'; render()" class="px-3.5 py-2 rounded-xl text-xs font-mono font-semibold transition border ${state.dbTab === t ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm' : 'bg-white text-slate-600 border-slate-200 hover:border-emerald-300'}">
+                ${t} <span class="ml-1 opacity-75">(${db[t].length})</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <!-- Raw Data Table -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-900 text-slate-200 flex items-center justify-between text-xs font-mono">
+              <span>SELECT * FROM ${state.dbTab};</span>
+              <span class="text-emerald-400">${currentRows.length} rows</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs font-mono">
+                <thead class="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    ${cols.map((c) => `<th class="px-4 py-3 font-bold">${escapeHTML(c)}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${currentRows.length ? currentRows.map((row) => `
+                    <tr class="hover:bg-slate-50">
+                      ${cols.map((c) => `<td class="px-4 py-2.5 text-slate-700 whitespace-nowrap">${row[c] === '' ? '<span class="text-slate-300">NULL</span>' : escapeHTML(row[c])}</td>`).join('')}
+                    </tr>
+                  `).join('') : `<tr><td class="px-4 py-6 text-center text-slate-400">Tabel kosong.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. MAIN SHELL LAYOUT & ROUTER
+    // =========================================================================
+    function renderAppShell() {
+      const isAdmin = state.user.jenis_pengguna === 'Admin';
+      const anggota = getLoggedAnggota();
+
+      const navItems = isAdmin
+        ? [
+            { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+            { id: 'opac', label: 'Katalog OPAC', icon: 'book-open' },
+            { id: 'manajemen', label: 'Master Data', icon: 'folder-kanban' },
+            { id: 'transaksi', label: 'Sirkulasi & Denda', icon: 'arrow-left-right' },
+            { id: 'database', label: 'Database (7 Tabel)', icon: 'database' },
+          ]
+        : [
+            { id: 'dashboard', label: 'Dashboard', icon: 'layout-dashboard' },
+            { id: 'opac', label: 'Katalog OPAC', icon: 'book-open' },
+            { id: 'riwayat', label: 'Riwayat & Denda Saya', icon: 'history' },
+          ];
+
+      let contentHTML = '';
+      if (state.activePage === 'dashboard') contentHTML = renderDashboard();
+      else if (state.activePage === 'opac') contentHTML = renderOPAC();
+      else if (state.activePage === 'manajemen' && isAdmin) contentHTML = renderManajemen();
+      else if (state.activePage === 'transaksi' && isAdmin) contentHTML = renderTransaksi();
+      else if (state.activePage === 'database' && isAdmin) contentHTML = renderDatabaseInspector();
+      else if (state.activePage === 'riwayat') contentHTML = renderRiwayatAnggota();
+      else contentHTML = renderDashboard();
+
+      const renderNavLinks = (isMobile = false) =>
+        navItems
+          .map(
+            (item) => `
+          <button
+            onclick="state.activePage='${item.id}'; ${isMobile ? 'state.mobileMenuOpen=false;' : ''} render()"
+            class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
+              state.activePage === item.id
+                ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/20'
+                : 'text-slate-600 hover:bg-emerald-50 hover:text-emerald-800'
+            }"
+          >
+            <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0"></i>
+            <span>${item.label}</span>
+          </button>
+        `
+          )
+          .join('');
+
+      return `
+        <div class="min-h-screen flex bg-slate-50">
+          <!-- Desktop Sidebar -->
+          <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-white border-r border-slate-200/80 fixed inset-y-0 left-0 z-30">
+            <div class="p-5 border-b border-slate-100 flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-white flex items-center justify-center shadow-md shadow-emerald-700/20 shrink-0">
+                <i data-lucide="book-open-check" class="w-5 h-5"></i>
+              </div>
+              <div class="leading-tight">
+                <p class="text-sm font-extrabold text-slate-900">SIM-PERPUS</p>
+                <p class="text-[11px] font-medium text-emerald-700">UIN Walisongo</p>
+              </div>
+            </div>
+
+            <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
+              ${renderNavLinks(false)}
+            </nav>
+
+            <div class="p-4 border-t border-slate-100">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 mb-3">
+                <p class="text-xs font-bold text-slate-800 truncate">${escapeHTML(isAdmin ? 'Admin Perpustakaan' : anggota?.nama || state.user.username)}</p>
+                <p class="text-[11px] text-slate-500">@${escapeHTML(state.user.username)} • ${escapeHTML(state.user.jenis_pengguna)}</p>
+              </div>
+              <button onclick="logoutUser()" class="w-full py-2.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 text-xs font-semibold flex items-center justify-center gap-2 transition">
+                <i data-lucide="log-out" class="w-4 h-4"></i> Keluar
+              </button>
+            </div>
+          </aside>
+
+          <!-- Mobile Drawer -->
+          ${state.mobileMenuOpen ? `
+            <div class="fixed inset-0 z-40 lg:hidden flex">
+              <div onclick="state.mobileMenuOpen=false; render()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs"></div>
+              <div class="relative w-72 max-w-[80vw] bg-white h-full shadow-2xl flex flex-col z-10">
+                <div class="p-5 border-b border-slate-100 flex items-center justify-between">
+                  <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-emerald-700 text-white flex items-center justify-center"><i data-lucide="book-open-check" class="w-5 h-5"></i></div>
+                    <div>
+                      <p class="text-sm font-extrabold text-slate-900">SIM-PERPUS</p>
+                      <p class="text-[11px] text-emerald-700">UIN Walisongo</p>
+                    </div>
+                  </div>
+                  <button onclick="state.mobileMenuOpen=false; render()" class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><i data-lucide="x" class="w-5 h-5"></i></button>
+                </div>
+                <nav class="flex-1 p-4 space-y-1.5">${renderNavLinks(true)}</nav>
+                <div class="p-4 border-t border-slate-100">
+                  <button onclick="logoutUser()" class="w-full py-2.5 rounded-xl bg-rose-50 text-rose-600 text-xs font-semibold flex items-center justify-center gap-2">
+                    <i data-lucide="log-out" class="w-4 h-4"></i> Keluar
+                  </button>
+                </div>
+              </div>
+            </div>
+          ` : ''}
+
+          <!-- Main Content Wrapper -->
+          <div class="flex-1 lg:pl-64 flex flex-col min-w-0">
+            <!-- Top Bar (Mobile & Tablet) -->
+            <header class="lg:hidden sticky top-0 z-20 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between">
+              <div class="flex items-center gap-2.5">
+                <button onclick="state.mobileMenuOpen=true; render()" class="p-2 rounded-xl border border-slate-200 text-slate-700">
+                  <i data-lucide="menu" class="w-5 h-5"></i>
+                </button>
+                <span class="font-extrabold text-sm text-slate-900">SIM-PERPUS UINWS</span>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">${escapeHTML(state.user.jenis_pengguna)}</span>
+            </header>
+
+            <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto">
+              ${contentHTML}
+            </main>
+
+            <footer class="px-6 py-4 text-center text-xs text-slate-400 border-t border-slate-200/60">
+              SIM-PERPUS Perpustakaan UIN Walisongo Semarang • Implementasi Sistem Informasi Manajemen (2026)
+            </footer>
+          </div>
+        </div>
+      `;
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      app.innerHTML = state.user ? renderAppShell() : renderAuthScreen();
+      lucide.createIcons();
+    }
+
+    // Initial render
+    render();
+  </script>
+</body>
+</html>
